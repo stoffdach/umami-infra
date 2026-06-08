@@ -1,0 +1,30 @@
+name = "umami-proxy"
+main = "src/worker.js"
+compatibility_date = "2026-06-01"
+
+# Origin = DO App Platform default URL of the (shared) Umami app.
+# Fill in after Step 3 (App Platform deploy). This is a hostname, not a
+# secret, so it is fine to commit once known. One origin serves every site.
+[vars]
+UMAMI_ORIGIN = "https://<DO_APP_URL>" # e.g. https://umami-xxxxx.ondigitalocean.app
+
+# One Worker, one route pair PER website domain. The Worker only handles the
+# two analytics paths; everything else on each domain is served as before
+# (e.g. Cloudflare Pages). The path names stay /u.js + /u/api/send on every
+# domain because TRACKER_SCRIPT_NAME is global to the Umami instance — only
+# the snippet's data-website-id differs per site.
+#
+# All zones can live in this single Worker as long as they are in the same
+# Cloudflare account. Uncomment a pair once that domain is active on Cloudflare.
+routes = [
+  { pattern = "www.stoffdach-sonnenschutz.de/u.js", zone_name = "stoffdach-sonnenschutz.de" },
+  { pattern = "www.stoffdach-sonnenschutz.de/u/api/send", zone_name = "stoffdach-sonnenschutz.de" },
+
+  # --- additional websites (enable when each domain is on Cloudflare) ---
+  # { pattern = "www.stoffdach-construction.de/u.js", zone_name = "stoffdach-construction.de" },
+  # { pattern = "www.stoffdach-construction.de/u/api/send", zone_name = "stoffdach-construction.de" },
+  # { pattern = "www.kinddach.de/u.js", zone_name = "kinddach.de" },
+  # { pattern = "www.kinddach.de/u/api/send", zone_name = "kinddach.de" },
+  # { pattern = "www.stoffdach-rental.de/u.js", zone_name = "stoffdach-rental.de" },
+  # { pattern = "www.stoffdach-rental.de/u/api/send", zone_name = "stoffdach-rental.de" },
+]

@@ -1,0 +1,66 @@
+# DigitalOcean App Platform spec — shared Umami analytics
+#
+# Deploy:
+#   doctl apps create --spec .do/app.yaml
+#   (or: App Platform UI → Create App → "Import from App Spec")
+#
+# Uses the official Umami Docker image (PostgreSQL build) — no build step,
+# nothing to fork. Secrets (APP_SECRET, DATABASE_URL) are NOT stored in this
+# file. Set them as encrypted (SECRET) env vars in the App Platform UI or via
+# `doctl apps update`. This file is safe to commit.
+
+name: umami
+region: fra # Frankfurt
+
+services:
+  - name: umami
+    # Official image: ghcr.io/umami-software/umami:postgresql-latest (public)
+    image:
+      registry_type: GHCR
+      registry: umami-software
+      repository: umami
+      tag: postgresql-latest
+    http_port: 3000
+    instance_count: 1
+    # 1 GiB shared, $10/mo. Umami (Next.js) is tight on 512 MiB, so 1 GiB gives
+    # buffer. The "-fixed" variant has no horizontal scaling (not needed for a
+    # single instance); resize vertically anytime by changing this slug, e.g.
+    # apps-s-1vcpu-2gb ($25) — or drop to apps-s-1vcpu-0.5gb ($5) to save.
+    instance_size_slug: apps-s-1vcpu-1gb-fixed
+
+    health_check:
+      http_path: /api/heartbeat
+      initial_delay_seconds: 30
+      period_seconds: 30
+
+    envs:
+      # DATABASE_TYPE is a build-time variable, already baked into the
+      # postgresql-latest image. Kept here for clarity; harmless at runtime.
+      - key: DATABASE_TYPE
+        scope: RUN_TIME
+        value: postgresql
+
+      # PostgreSQL connection string for the `umami` DB on the DO Managed
+      # Postgres cluster. Set as a SECRET in the UI — do NOT commit the value.
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET
+        value: ${DATABASE_URL}
+
+      # Auth-token secret. Generate: openssl rand -base64 32
+      # Set as a SECRET in the UI — do NOT commit the value.
+      - key: APP_SECRET
+        scope: RUN_TIME
+        type: SECRET
+        value: ${APP_SECRET}
+
+      # Obfuscated tracker script name → Umami serves it at /u.js.
+      - key: TRACKER_SCRIPT_NAME
+        scope: RUN_TIME
+        value: u.js
+
+      # Read the real visitor IP from the header set by the Cloudflare Worker
+      # proxy (otherwise every visitor collapses into one session).
+      - key: CLIENT_IP_HEADER
+        scope: RUN_TIME
+        value: x-forwarded-for
