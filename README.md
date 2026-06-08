@@ -56,7 +56,7 @@ tracking does not go through it.
 
 | Variable              | Where set                         | Value                                  |
 | --------------------- | --------------------------------- | -------------------------------------- |
-| `DATABASE_URL`        | App Platform (SECRET)             | Postgres conn string for db `umami`    |
+| `DATABASE_URL`        | App Platform (SECRET)             | Postgres conn string, db `umami`, `?sslmode=no-verify` |
 | `DATABASE_TYPE`       | App Platform                      | `postgresql` (baked into image)        |
 | `APP_SECRET`          | App Platform (SECRET)             | `openssl rand -base64 32`              |
 | `TRACKER_SCRIPT_NAME` | App Platform                      | `u.js`                                 |
@@ -75,8 +75,12 @@ Source of truth for the full plan: the SZ-1 monorepo,
 1. Create a Managed PostgreSQL cluster, region **Frankfurt (fra)**.
 2. Create database **`umami`** (the `strapi` db is added later in the same
    cluster).
-3. Copy the connection string → this becomes `DATABASE_URL`
-   (append `?sslmode=require` if not present).
+3. Copy the connection string → this becomes `DATABASE_URL`. **End it with
+   `?sslmode=no-verify`** (not `?sslmode=require`): DO uses a self-signed CA,
+   and Umami's Prisma boot check (`check-db`) fails on `require` with
+   "self-signed certificate in certificate chain". `no-verify` keeps SSL on
+   (DO enforces it) but skips CA-chain verification. Note:
+   `sslaccept=accept_invalid_certs` does NOT work with recent Prisma.
 4. Under **Trusted Sources**, restrict inbound to the App Platform app
    (add the app once it exists in Step 2).
 

@@ -3,10 +3,10 @@ main = "src/worker.js"
 compatibility_date = "2026-06-01"
 
 # Origin = DO App Platform default URL of the (shared) Umami app.
-# Fill in after Step 3 (App Platform deploy). This is a hostname, not a
-# secret, so it is fine to commit once known. One origin serves every site.
+# This is a hostname, not a secret, so it is fine to commit. One origin serves
+# every site. (Stable even if the app is renamed.)
 [vars]
-UMAMI_ORIGIN = "https://<DO_APP_URL>" # e.g. https://umami-xxxxx.ondigitalocean.app
+UMAMI_ORIGIN = "https://starfish-app-dqlfi.ondigitalocean.app"
 
 # One Worker, one route pair PER website domain. The Worker only handles the
 # two analytics paths; everything else on each domain is served as before
@@ -19,6 +19,11 @@ UMAMI_ORIGIN = "https://<DO_APP_URL>" # e.g. https://umami-xxxxx.ondigitalocean.
 routes = [
   { pattern = "www.stoffdach-sonnenschutz.de/u.js", zone_name = "stoffdach-sonnenschutz.de" },
   { pattern = "www.stoffdach-sonnenschutz.de/u/api/send", zone_name = "stoffdach-sonnenschutz.de" },
+
+  # Pre-launch staging site — used to test the full first-party funnel
+  # (CTA + form events) before launch. Can be removed once www is live.
+  { pattern = "staging.stoffdach-sonnenschutz.de/u.js", zone_name = "stoffdach-sonnenschutz.de" },
+  { pattern = "staging.stoffdach-sonnenschutz.de/u/api/send", zone_name = "stoffdach-sonnenschutz.de" },
 
   # --- additional websites (enable when each domain is on Cloudflare) ---
   # { pattern = "www.stoffdach-construction.de/u.js", zone_name = "stoffdach-construction.de" },
