@@ -2,17 +2,16 @@ name = "umami-proxy"
 main = "src/worker.js"
 compatibility_date = "2026-06-01"
 
-# Origin = DO App Platform default URL of the (shared) Umami app.
-# This is a hostname, not a secret, so it is fine to commit. One origin serves
-# every site. (Stable even if the app is renamed.)
-[vars]
-UMAMI_ORIGIN = "https://starfish-app-dqlfi.ondigitalocean.app"
-
 # One Worker, one route pair PER website domain. The Worker only handles the
 # two analytics paths; everything else on each domain is served as before
 # (e.g. Cloudflare Pages). The path names stay /u.js + /u/api/send on every
 # domain because TRACKER_SCRIPT_NAME is global to the Umami instance — only
 # the snippet's data-website-id differs per site.
+#
+# NOTE: `routes` must stay at the TOP LEVEL of this file, ABOVE the [vars]
+# table. In TOML every key after a [table] header belongs to that table, so
+# placing `routes` under [vars] turns it into an env var (vars.routes) and the
+# zone routes are silently NOT applied.
 #
 # All zones can live in this single Worker as long as they are in the same
 # Cloudflare account. Uncomment a pair once that domain is active on Cloudflare.
@@ -33,3 +32,9 @@ routes = [
   # { pattern = "www.stoffdach-rental.de/u.js", zone_name = "stoffdach-rental.de" },
   # { pattern = "www.stoffdach-rental.de/u/api/send", zone_name = "stoffdach-rental.de" },
 ]
+
+# Origin = DO App Platform default URL of the (shared) Umami app.
+# This is a hostname, not a secret, so it is fine to commit. One origin serves
+# every site. (Stable even if the app is renamed.)
+[vars]
+UMAMI_ORIGIN = "https://starfish-app-dqlfi.ondigitalocean.app"

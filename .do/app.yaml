@@ -59,8 +59,10 @@ services:
         scope: RUN_TIME
         value: u.js
 
-      # Read the real visitor IP from the header set by the Cloudflare Worker
-      # proxy (otherwise every visitor collapses into one session).
+      # Read the real visitor IP from the dedicated single-value header the
+      # Cloudflare Worker sets (X-Client-IP). NOT x-forwarded-for: DO appends
+      # its own hop, and Umami's CLIENT_IP_HEADER path does not comma-split, so
+      # a multi-value XFF parses as an invalid IP and geo drops to "Unknown".
       - key: CLIENT_IP_HEADER
         scope: RUN_TIME
-        value: x-forwarded-for
+        value: x-client-ip

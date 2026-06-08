@@ -11,13 +11,21 @@
  *   GET  /u.js        ->  <origin>/u.js      (tracker script; Umami env TRACKER_SCRIPT_NAME=u.js)
  *   POST /u/api/send  ->  <origin>/api/send  (collection endpoint)
  *
- * The Worker forwards the real visitor IP (CF-Connecting-IP) as
- * X-Forwarded-For and passes through Cloudflare's geo headers
- * (CF-IPCountry, CF-Region-Code, CF-IPCity) so sessions and location data are
- * correct. Umami must run with CLIENT_IP_HEADER=x-forwarded-for.
+ * Visitor IP + geo: this is fiddly because Umami sits behind TWO proxies
+ * (this Worker, then DO's ingress) and Cloudflare strips cf-* headers on the
+ * Worker's egress fetch. So:
+ *   - IP:  we pass the real visitor IP in a dedicated, single-value header
+ *          `X-Client-IP`. Umami must run with CLIENT_IP_HEADER=x-client-ip.
+ *          (We avoid X-Forwarded-For for this: DO appends its own hop, making
+ *          it multi-value, and Umami's CLIENT_IP_HEADER path does NOT
+ *          comma-split — it would then parse an invalid IP and drop geo.)
+ *   - GEO: taken from `request.cf` (always populated on a zoned route) and
+ *          injected as the Vercel header family `X-Vercel-IP-Country/-Region/
+ *          -City`, which Umami also recognises and which is NOT cf-prefixed,
+ *          so it survives the egress. cf-* geo headers would be stripped.
  *
- * To get region/city (not just country), enable in Cloudflare:
- *   Rules → Settings → Managed Transforms → "Add visitor location headers".
+ * Without a valid single IP, Umami's getLocation() returns early and every
+ * visitor shows as "Unknown".
  *
  * env.UMAMI_ORIGIN — the DO App Platform default URL of the Umami app
  * (set in wrangler.toml [vars] after the App Platform deploy). Not a secret.
@@ -46,11 +54,25 @@ export default {
       return new Response("Not found", { status: 404 });
     }
 
-    // Copy inbound headers (this carries the CF-* geo headers through) and
-    // overwrite X-Forwarded-For with the clean, single visitor IP.
+    // Copy inbound headers, then hand Umami a clean visitor IP + edge geo.
     const headers = new Headers(request.headers);
     const clientIp = request.headers.get("CF-Connecting-IP");
-    if (clientIp) headers.set("X-Forwarded-For", clientIp);
+    if (clientIp) {
+      // Dedicated single-value header → Umami reads it via
+      // CLIENT_IP_HEADER=x-client-ip. DO does not append to this name, so it
+      // stays a single, parseable IP.
+      headers.set("X-Client-IP", clientIp);
+    }
+
+    // Geo from Cloudflare's edge, sent as the Vercel header family (not
+    // cf-prefixed, so it is not stripped on egress; Umami recognises it).
+    const cf = request.cf;
+    if (cf) {
+      if (cf.country) headers.set("X-Vercel-IP-Country", cf.country);
+      if (cf.regionCode) headers.set("X-Vercel-IP-Country-Region", cf.regionCode);
+      if (cf.city) headers.set("X-Vercel-IP-City", cf.city);
+    }
+
     headers.delete("Host"); // let fetch() set the origin Host
 
     const upstream = await fetch(origin + targetPath + url.search, {

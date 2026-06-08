@@ -60,7 +60,7 @@ tracking does not go through it.
 | `DATABASE_TYPE`       | App Platform                      | `postgresql` (baked into image)        |
 | `APP_SECRET`          | App Platform (SECRET)             | `openssl rand -base64 32`              |
 | `TRACKER_SCRIPT_NAME` | App Platform                      | `u.js`                                 |
-| `CLIENT_IP_HEADER`    | App Platform                      | `x-forwarded-for`                      |
+| `CLIENT_IP_HEADER`    | App Platform                      | `x-client-ip` (Worker sets it)         |
 | `UMAMI_ORIGIN`        | `wrangler.toml` `[vars]`          | DO app default URL (after Step 3)      |
 
 Secrets are never committed. See `.env.example`.
@@ -150,6 +150,11 @@ a route pair, and the snippet.
 ## Notes
 
 - Git: this repo is managed manually (commits via GitHub Desktop). No CI here.
-- The IP-forwarding header (`x-forwarded-for`) is verified in Step 4. If hits
-  show Cloudflare IPs instead of visitor IPs, switch the Worker + Umami to a
-  dedicated header name (e.g. `x-client-ip`) and re-verify.
+- **Visitor IP + geo through the double proxy (Worker → DO):** the Worker sends
+  the visitor IP in `X-Client-IP` (single value) and the edge geo in the Vercel
+  header family (`X-Vercel-IP-Country/-Country-Region/-City`). Reasons:
+  Cloudflare strips `cf-*` headers on egress, and Umami's `CLIENT_IP_HEADER`
+  path does not comma-split (so `x-forwarded-for`, which DO turns multi-value,
+  parses as an invalid IP and geo silently becomes "Unknown"). Umami runs with
+  `CLIENT_IP_HEADER=x-client-ip`. No Cloudflare Managed Transform is required —
+  geo is injected from `request.cf` in the Worker.
