@@ -34,6 +34,47 @@
 const SCRIPT_ROUTE = "/u.js";
 const COLLECT_ROUTE = "/u/api/send";
 
+// --- Edge bot filtering -----------------------------------------------------
+// Drops obvious bots before they reach Umami. Deliberately catches only what
+// Umami's server-side isbot (user-agent based) MISSES: requests that fake a
+// normal browser UA but originate from cloud / data-center networks, plus
+// empty user-agents. Named crawlers (Googlebot, GPTBot, …) are already handled
+// by Umami's isbot and the Cloudflare "Block AI scrapers" toggle — not
+// duplicated here.
+//
+// Lives in the Worker (not a per-zone WAF rule) so it protects EVERY site this
+// one Worker serves, in one version-controlled place. High-precision signals
+// only → effectively zero false positives, and even a misclassification only
+// drops an analytics hit, never affects the actual website (served by Pages).
+//
+// ASNs of major cloud / data-center providers — keep in sync with
+// docs/architecture/analytics-bot-protection.md (§9) in the website repo.
+const DATACENTER_ASNS = new Set([
+  16509, 14618, // Amazon AWS
+  15169, 396982, // Google / Google Cloud
+  8075, // Microsoft Azure
+  14061, // DigitalOcean
+  24940, // Hetzner
+  16276, // OVH
+  20473, // Vultr / Choopa
+  63949, // Akamai / Linode
+  31898, // Oracle Cloud (OCI)
+  12876, // Scaleway / Online SAS
+  51167, // Contabo
+  45102, // Alibaba Cloud
+  60781, // LeaseWeb
+  9009, // M247
+  132203, // Tencent Cloud
+]);
+
+function isLikelyBot(request) {
+  const ua = (request.headers.get("user-agent") || "").trim();
+  if (ua === "") return true; // empty UA → effectively always a script/bot
+  const asn = request.cf && request.cf.asn;
+  if (asn && DATACENTER_ASNS.has(asn)) return true; // real visitors ≠ data centers
+  return false;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -52,6 +93,13 @@ export default {
       targetPath = "/api/send";
     } else {
       return new Response("Not found", { status: 404 });
+    }
+
+    // Drop obvious bots before they ever reach Umami. 204 = silent success:
+    // the client gets a normal empty response, the hit is simply never
+    // recorded. Applies to both the script and the collection route.
+    if (isLikelyBot(request)) {
+      return new Response(null, { status: 204 });
     }
 
     // Copy inbound headers, then hand Umami a clean visitor IP + edge geo.
