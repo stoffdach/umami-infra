@@ -15,22 +15,37 @@ compatibility_date = "2026-06-01"
 #
 # All zones can live in this single Worker as long as they are in the same
 # Cloudflare account. Uncomment a pair once that domain is active on Cloudflare.
+# Per domain there are FOUR analytics paths: tracker script (/u.js) +
+# pageview collection (/u/api/send), and session-replay recorder script
+# (/r.js) + replay collection (/u/api/record). recorder.js cannot be renamed
+# via TRACKER_SCRIPT_NAME and posts to /api/record, so the replay needs its own
+# route pair in addition to the tracker pair (see worker.js header).
 routes = [
   { pattern = "www.stoffdach-sonnenschutz.de/u.js", zone_name = "stoffdach-sonnenschutz.de" },
   { pattern = "www.stoffdach-sonnenschutz.de/u/api/send", zone_name = "stoffdach-sonnenschutz.de" },
+  { pattern = "www.stoffdach-sonnenschutz.de/r.js", zone_name = "stoffdach-sonnenschutz.de" },
+  { pattern = "www.stoffdach-sonnenschutz.de/u/api/record", zone_name = "stoffdach-sonnenschutz.de" },
 
   # Pre-launch staging site — used to test the full first-party funnel
   # (CTA + form events) before launch. Can be removed once www is live.
   { pattern = "staging.stoffdach-sonnenschutz.de/u.js", zone_name = "stoffdach-sonnenschutz.de" },
   { pattern = "staging.stoffdach-sonnenschutz.de/u/api/send", zone_name = "stoffdach-sonnenschutz.de" },
+  { pattern = "staging.stoffdach-sonnenschutz.de/r.js", zone_name = "stoffdach-sonnenschutz.de" },
+  { pattern = "staging.stoffdach-sonnenschutz.de/u/api/record", zone_name = "stoffdach-sonnenschutz.de" },
 
   # --- additional websites (enable when each domain is on Cloudflare) ---
   # { pattern = "www.stoffdach-construction.de/u.js", zone_name = "stoffdach-construction.de" },
   # { pattern = "www.stoffdach-construction.de/u/api/send", zone_name = "stoffdach-construction.de" },
+  # { pattern = "www.stoffdach-construction.de/r.js", zone_name = "stoffdach-construction.de" },
+  # { pattern = "www.stoffdach-construction.de/u/api/record", zone_name = "stoffdach-construction.de" },
   # { pattern = "www.kinddach.de/u.js", zone_name = "kinddach.de" },
   # { pattern = "www.kinddach.de/u/api/send", zone_name = "kinddach.de" },
+  # { pattern = "www.kinddach.de/r.js", zone_name = "kinddach.de" },
+  # { pattern = "www.kinddach.de/u/api/record", zone_name = "kinddach.de" },
   # { pattern = "www.stoffdach-rental.de/u.js", zone_name = "stoffdach-rental.de" },
   # { pattern = "www.stoffdach-rental.de/u/api/send", zone_name = "stoffdach-rental.de" },
+  # { pattern = "www.stoffdach-rental.de/r.js", zone_name = "stoffdach-rental.de" },
+  # { pattern = "www.stoffdach-rental.de/u/api/record", zone_name = "stoffdach-rental.de" },
 ]
 
 # Origin = DO App Platform default URL of the (shared) Umami app.

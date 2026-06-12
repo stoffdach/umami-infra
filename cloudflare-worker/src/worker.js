@@ -8,8 +8,18 @@
  * indistinguishable from normal site assets, so most blockers let them pass.
  *
  * Routes (see wrangler.toml):
- *   GET  /u.js        ->  <origin>/u.js      (tracker script; Umami env TRACKER_SCRIPT_NAME=u.js)
- *   POST /u/api/send  ->  <origin>/api/send  (collection endpoint)
+ *   GET  /u.js          ->  <origin>/u.js        (tracker script; Umami env TRACKER_SCRIPT_NAME=u.js)
+ *   POST /u/api/send    ->  <origin>/api/send    (collection endpoint)
+ *   GET  /r.js          ->  <origin>/recorder.js (session-replay recorder script)
+ *   POST /u/api/record  ->  <origin>/api/record  (replay collection endpoint)
+ *
+ * Replay note: Umami's recorder.js CANNOT be renamed via TRACKER_SCRIPT_NAME
+ * (that env only aliases script.js → u.js, not the separately-built recorder),
+ * and it posts rrweb chunks to a DIFFERENT endpoint (/api/record, not
+ * /api/send). Both therefore need their own first-party routes here, otherwise
+ * the replay would have to load from the raw umami host and defeat the whole
+ * ad-blocker-resistance scheme. The page sets data-host-url=…/u, so the
+ * recorder derives its POST target as …/u/api/record.
  *
  * Visitor IP + geo: this is fiddly because Umami sits behind TWO proxies
  * (this Worker, then DO's ingress) and Cloudflare strips cf-* headers on the
@@ -33,6 +43,8 @@
 
 const SCRIPT_ROUTE = "/u.js";
 const COLLECT_ROUTE = "/u/api/send";
+const RECORDER_SCRIPT_ROUTE = "/r.js";
+const RECORD_COLLECT_ROUTE = "/u/api/record";
 
 // --- Edge bot filtering -----------------------------------------------------
 // Drops obvious bots before they reach Umami. Deliberately catches only what
@@ -87,10 +99,17 @@ export default {
     }
 
     let targetPath;
+    let isScript = false; // script routes are cacheable; collection routes never
     if (request.method === "GET" && url.pathname === SCRIPT_ROUTE) {
       targetPath = "/u.js";
+      isScript = true;
+    } else if (request.method === "GET" && url.pathname === RECORDER_SCRIPT_ROUTE) {
+      targetPath = "/recorder.js";
+      isScript = true;
     } else if (request.method === "POST" && url.pathname === COLLECT_ROUTE) {
       targetPath = "/api/send";
+    } else if (request.method === "POST" && url.pathname === RECORD_COLLECT_ROUTE) {
+      targetPath = "/api/record";
     } else {
       return new Response("Not found", { status: 404 });
     }
@@ -131,8 +150,9 @@ export default {
 
     const response = new Response(upstream.body, upstream);
 
-    // Let the edge cache the tracker script briefly; never cache collection.
-    if (targetPath === "/u.js") {
+    // Let the edge cache the tracker / recorder scripts briefly; never cache
+    // collection endpoints (pageviews + replay chunks).
+    if (isScript) {
       response.headers.set("Cache-Control", "public, max-age=3600");
     } else {
       response.headers.set("Cache-Control", "no-store");
